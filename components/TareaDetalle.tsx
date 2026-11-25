@@ -32,7 +32,7 @@ export default function TareaDetalle({ tarea, usuario, usuarios, permisos, campa
   const [nuevaSub, setNuevaSub] = useState('')
   const [link, setLink] = useState({ nombre: '', url: '' })
   const [subiendo, setSubiendo] = useState(false)
-  const [accion, setAccion] = useState<null | 'finalizar' | 'enviar_revision' | 'aprobar' | 'pedir_correcciones'>(null)
+  const [accion, setAccion] = useState<null | 'finalizar' | 'enviar_revision' | 'aprobar' | 'pedir_correcciones' | 'desestimar'>(null)
   const [texto, setTexto] = useState('')
   const [horas, setHoras] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -125,13 +125,14 @@ export default function TareaDetalle({ tarea, usuario, usuarios, permisos, campa
     if (e === 'finalizada') { puedeFinalizarDirecto ? setAccion('finalizar') : setAccion('enviar_revision'); return }
     if (e === 'para_revision') { setAccion('enviar_revision'); return }
     if (e === 'correcciones') { setAccion('pedir_correcciones'); return }
+    if (e === 'desestimada') { setTexto(''); setAccion('desestimar'); return }
     await aplicarAccion({ tarea, accion: 'mover', actor: usuario, nuevoEstado: e })
     onChanged(); onClose()
   }
 
   async function confirmar() {
     if (!accion) return
-    if (accion === 'pedir_correcciones' && !texto.trim()) return
+    if ((accion === 'pedir_correcciones' || accion === 'desestimar') && !texto.trim()) return
     setGuardando(true)
     await aplicarAccion({ tarea, accion, actor: usuario, comentario: texto.trim() || undefined, horas: horas ? parseFloat(horas) : null })
     setGuardando(false); setAccion(null); setTexto(''); setHoras(''); onChanged(); onClose()
@@ -231,8 +232,15 @@ export default function TareaDetalle({ tarea, usuario, usuarios, permisos, campa
               )}
 
               {/* Estado */}
-              {puedeEditar && !cerrada && (
-                <Dato label="Cambiar estado">
+              {tarea.estado === 'desestimada' && (
+                <div role="note" style={{ backgroundColor: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.8rem', margin: '0 0 12px' }}>
+                  <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>🚫 TAREA DESESTIMADA</p>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text)', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>Motivo: {tarea.motivo_desestimada || 'sin motivo registrado'}</p>
+                </div>
+              )}
+
+              {puedeEditar && (!cerrada || tarea.estado === 'desestimada') && (
+                <Dato label={tarea.estado === 'desestimada' ? 'Reabrir (cambiar estado)' : 'Cambiar estado'}>
                   <select value={tarea.estado} onChange={e => mover(e.target.value)} style={{ ...inp, maxWidth: 260 }}>
                     {ESTADOS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
@@ -368,7 +376,7 @@ export default function TareaDetalle({ tarea, usuario, usuarios, permisos, campa
           onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) setAccion(null) }}>
           <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: 16, padding: '1.5rem', width: '100%', maxWidth: 400 }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>
-              {accion === 'finalizar' ? '🎉 Finalizar tarea' : accion === 'enviar_revision' ? '📤 Enviar a revisión' : accion === 'aprobar' ? '👍 Aprobar tarea' : '🔁 Pedir correcciones'}
+              {accion === 'finalizar' ? '🎉 Finalizar tarea' : accion === 'enviar_revision' ? '📤 Enviar a revisión' : accion === 'aprobar' ? '👍 Aprobar tarea' : accion === 'desestimar' ? '🚫 Desestimar tarea' : '🔁 Pedir correcciones'}
             </h3>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 12 }}>{tarea.titulo}</p>
             {accion === 'finalizar' && (
@@ -376,11 +384,11 @@ export default function TareaDetalle({ tarea, usuario, usuarios, permisos, campa
             )}
             {accion !== 'finalizar' && (
               <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={3} style={{ ...inp, marginBottom: 12, resize: 'vertical' }}
-                placeholder={accion === 'pedir_correcciones' ? 'Qué hay que corregir (obligatorio)' : accion === 'enviar_revision' ? 'Nota para quien revisa (opcional). Subí los archivos en la pestaña 📎' : 'Comentario (opcional)'} />
+                placeholder={accion === 'desestimar' ? 'Motivo por el que se desestima (obligatorio)' : accion === 'pedir_correcciones' ? 'Qué hay que corregir (obligatorio)' : accion === 'enviar_revision' ? 'Nota para quien revisa (opcional). Subí los archivos en la pestaña 📎' : 'Comentario (opcional)'} />
             )}
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setAccion(null)} style={{ ...btn('var(--bg)', 'var(--text)'), flex: 1, border: '1.5px solid var(--border)' }}>Cancelar</button>
-              <button onClick={confirmar} disabled={guardando || (accion === 'pedir_correcciones' && !texto.trim())} style={{ ...btn(accion === 'pedir_correcciones' ? '#ef4444' : accion === 'enviar_revision' ? '#8b5cf6' : '#10b981'), flex: 2, opacity: guardando || (accion === 'pedir_correcciones' && !texto.trim()) ? 0.6 : 1 }}>
+              <button onClick={confirmar} disabled={guardando || ((accion === 'pedir_correcciones' || accion === 'desestimar') && !texto.trim())} style={{ ...btn(accion === 'pedir_correcciones' ? '#ef4444' : accion === 'desestimar' ? '#6b7280' : accion === 'enviar_revision' ? '#8b5cf6' : '#10b981'), flex: 2, opacity: guardando || ((accion === 'pedir_correcciones' || accion === 'desestimar') && !texto.trim()) ? 0.6 : 1 }}>
                 {guardando ? 'Guardando...' : 'Confirmar'}
               </button>
             </div>

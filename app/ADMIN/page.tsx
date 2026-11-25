@@ -393,7 +393,7 @@ function AdminInner() {
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   {!estaCerrada(t.estado) && (
                     <select value={t.estado} onChange={e => cambiarEstadoTarea(t, e.target.value)} style={{ padding: '0.25rem 0.5rem', border: '1.5px solid #e8e8e8', borderRadius: '6px', fontSize: '0.75rem', color: '#555', backgroundColor: '#fff', cursor: 'pointer' }}>
-                      {ESTADOS.map(e => <option key={e.key} value={e.key}>{e.label}</option>)}
+                      {ESTADOS.filter(e => e.key !== 'desestimada').map(e => <option key={e.key} value={e.key}>{e.label}</option>)}
                     </select>
                   )}
                   <button onClick={() => eliminarTarea(t)} style={{ background: '#fef2f2', border: 'none', borderRadius: '8px', padding: '0.375rem 0.75rem', cursor: 'pointer', fontSize: '0.8rem', color: '#ef4444' }}>Eliminar</button>

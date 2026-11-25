@@ -52,7 +52,7 @@ export default function ReportesResumen() {
         porHacer: misTareas.filter(t => ['pendiente', 'bloqueada'].includes(normEstado(t.estado))).length,
         horasTotales: misTareas.reduce((acc, t) => acc + (t.horas_dedicadas || 0), 0),
         completadasEsteMes: misTareas.filter(t => normEstado(t.estado) === 'finalizada' && new Date(t.finalizada_en || t.actualizado_en) >= inicioMes).length,
-        vencidas: misTareas.filter(t => normEstado(t.estado) !== 'finalizada' && t.deadline < hoy).length,
+        vencidas: misTareas.filter(t => !['finalizada', 'desestimada'].includes(normEstado(t.estado)) && !!t.deadline && t.deadline < hoy).length,
       }
     })
     setReportes(data.sort((a, b) => b.completadasEsteMes - a.completadasEsteMes))

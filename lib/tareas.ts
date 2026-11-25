@@ -5,7 +5,7 @@ export type Usuario = { id: string; nombre: string; slug: string; avatar_color: 
 export type Etiqueta = { id: string; nombre: string; color: string }
 export type Tarea = {
   id: string; titulo: string; descripcion: string | null
-  estado: string; prioridad: string | null; deadline: string | null
+  estado: string; motivo_desestimada?: string | null; prioridad: string | null; deadline: string | null
   creado_por: string | null; responsable_id: string | null
   categoria: string | null; campana_id: string | null
   requiere_aprobacion: boolean
@@ -27,14 +27,19 @@ export const ESTADOS = [
   { key: 'correcciones', label: 'Correcciones solicitadas', color: '#ef4444', bg: '#fef2f2' },
   { key: 'finalizada', label: 'Finalizada', color: '#10b981', bg: '#f0fdf4' },
   { key: 'bloqueada', label: 'Bloqueada', color: '#374151', bg: '#e5e7eb' },
+  { key: 'desestimada', label: 'Desestimada', color: '#9ca3af', bg: '#f3f4f6' },
 ] as const
 
 const LEGACY: Record<string, string> = { por_hacer: 'pendiente', en_progreso: 'en_proceso', hecho: 'finalizada' }
 export const normEstado = (e: string) => LEGACY[e] || e
 export const estadoInfo = (e: string) => ESTADOS.find(s => s.key === normEstado(e)) || ESTADOS[0]
-export const estaCerrada = (e: string) => normEstado(e) === 'finalizada'
+/** Cerrada = ya no requiere trabajo (finalizada o desestimada). */
+export const estaCerrada = (e: string) => normEstado(e) === 'finalizada' || normEstado(e) === 'desestimada'
+/** Terminada con éxito (para avances y estadísticas de cumplimiento). */
+export const esFinalizada = (e: string) => normEstado(e) === 'finalizada'
+export const esDesestimada = (e: string) => normEstado(e) === 'desestimada'
 /** Valores de estado (nuevos y viejos) que cuentan como "cerrada", para filtros de PostgREST */
-export const CERRADAS_SQL = '(finalizada,hecho)'
+export const CERRADAS_SQL = '(finalizada,hecho,desestimada)'
 
 // ───────── Prioridades ─────────
 export const PRIORIDADES: Record<string, { label: string; color: string; bg: string; rank: number }> = {
@@ -209,7 +214,7 @@ export async function generarAvisosEmail(uid: string) {
 }
 
 // ───────── Acciones de estado y aprobación ─────────
-export type Accion = 'mover' | 'finalizar' | 'enviar_revision' | 'aprobar' | 'pedir_correcciones'
+export type Accion = 'mover' | 'finalizar' | 'enviar_revision' | 'aprobar' | 'pedir_correcciones' | 'desestimar'
 
 export async function aplicarAccion(opts: {
   tarea: Tarea; accion: Accion; actor: Usuario
@@ -225,9 +230,22 @@ export async function aplicarAccion(opts: {
     const e = opts.nuevoEstado!
     base.estado = e
     if (e !== 'finalizada') base.finalizada_en = null
+    base.motivo_desestimada = null // al reabrir una desestimada se limpia el motivo
     hasta = estadoInfo(e).label
     await supabase.from('mkt_tareas').update(base).eq('id', tarea.id)
     await log(actor.id, tarea.id, tarea.titulo, 'tarea_movida', `${desde} → ${hasta}`)
+    return
+  }
+
+  if (accion === 'desestimar') {
+    const motivo = (comentario || '').trim()
+    if (!motivo) throw new Error('Falta el motivo')
+    base.estado = 'desestimada'; base.motivo_desestimada = motivo; base.finalizada_en = null
+    await supabase.from('mkt_tareas').update(base).eq('id', tarea.id)
+    await supabase.from('mkt_tarea_comentarios').insert({ tarea_id: tarea.id, autor_id: actor.id, contenido: `🚫 Tarea desestimada. Motivo: ${motivo}` })
+    await log(actor.id, tarea.id, tarea.titulo, 'tarea_movida', `${desde} → Desestimada · ${motivo}`)
+    await notificar([tarea.creado_por || '', ...tarea.asignados.map(a => a.id)], actor.id, 'tarea_comentario', 'Tarea desestimada', `${tarea.titulo}: ${motivo}`, tarea.id)
+    await generarSiguienteRecurrente(tarea, actor)
     return
   }
 

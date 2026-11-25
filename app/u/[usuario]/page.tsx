@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useSesion } from '@/lib/useSesion'
 import {
-  Tarea, Usuario, cargarTareas, cargarUsuarios, estaCerrada, prioridadInfo, estadoInfo, vencida, fechaCorta, hoyISO, sumarDias,
+  Tarea, Usuario, cargarTareas, cargarUsuarios, estaCerrada, esFinalizada, prioridadInfo, estadoInfo, vencida, fechaCorta, hoyISO, sumarDias,
   generarAvisosVencimiento, esMia, porFecha } from '@/lib/tareas'
 import TareaDetalle from '@/components/TareaDetalle'
 
@@ -61,7 +61,7 @@ export default function DashboardPage() {
       vencidas: abiertas.filter(t => !!t.deadline && t.deadline < hoy).length,
       pronto: abiertas.filter(t => !!t.deadline && t.deadline >= hoy && t.deadline <= en3).length,
       revision: base.filter(t => t.estado === 'para_revision').length,
-      finalizadas: base.filter(t => estaCerrada(t.estado) && (t.finalizada_en || t.actualizado_en || '').slice(0, 10) >= desde).length,
+      finalizadas: base.filter(t => esFinalizada(t.estado) && (t.finalizada_en || t.actualizado_en || '').slice(0, 10) >= desde).length,
       abiertas,
     }
   }, [base, periodo, hoy, en3])

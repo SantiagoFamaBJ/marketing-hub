@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useSesion } from '@/lib/useSesion'
-import { Tarea, Usuario, Etiqueta, cargarTareas, cargarUsuarios, estaCerrada, estadoInfo, prioridadInfo, fechaCorta, vencida, porFecha } from '@/lib/tareas'
+import { Tarea, Usuario, Etiqueta, cargarTareas, cargarUsuarios, estaCerrada, esFinalizada, esDesestimada, estadoInfo, prioridadInfo, fechaCorta, vencida, porFecha } from '@/lib/tareas'
 import TareaDetalle from '@/components/TareaDetalle'
 import TareaForm from '@/components/TareaForm'
 
@@ -160,7 +160,7 @@ export default function CampanasPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
         {g.items.map(c => {
           const est = ESTADOS.find(e => e.key === c.estado)
-          const ts = tareasDe(c.id), hechas = ts.filter(t => estaCerrada(t.estado)).length
+          const ts = tareasDe(c.id).filter(t => !esDesestimada(t.estado)), hechas = ts.filter(t => esFinalizada(t.estado)).length
           const venc = ts.filter(vencida).length
           const resp = usuarios.find(u => u.id === c.responsable_id)
           return (

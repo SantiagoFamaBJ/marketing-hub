@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { Tarea, Usuario, cargarTareas, cargarUsuarios, estaCerrada, estadoInfo, ESTADOS, fechaCorta, hoyISO, sumarDias, vencida } from '@/lib/tareas'
+import { Tarea, Usuario, cargarTareas, cargarUsuarios, estaCerrada, esFinalizada, esDesestimada, estadoInfo, ESTADOS, fechaCorta, hoyISO, sumarDias, vencida } from '@/lib/tareas'
 
 const LIMITE_CARGA = 8
 const card: React.CSSProperties = { backgroundColor: 'var(--bg-card)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '1rem', marginBottom: 14 }
@@ -153,8 +153,8 @@ export default function ReportesAnalisis() {
       {sec === 'proyectos' && (
         <>
           {campanas.filter(c => c.estado !== 'archivada').map(c => {
-            const ts = tareas.filter(t => t.campana_id === c.id)
-            const h = ts.filter(t => estaCerrada(t.estado)).length
+            const ts = tareas.filter(t => t.campana_id === c.id && !esDesestimada(t.estado))
+            const h = ts.filter(t => esFinalizada(t.estado)).length
             const v = ts.filter(vencida).length
             return (
               <div key={c.id} style={{ ...card, borderLeft: `4px solid ${c.color}` }}>

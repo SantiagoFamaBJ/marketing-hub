@@ -78,7 +78,7 @@ export default function TareasPage() {
 
   async function moverRapido(t: Tarea, estado: string) {
     if (!usuario || estado === t.estado) return
-    if (['finalizada', 'para_revision', 'correcciones'].includes(estado)) { setDetalleId(t.id); return } // requiere confirmación/nota
+    if (['finalizada', 'para_revision', 'correcciones', 'desestimada'].includes(estado)) { setDetalleId(t.id); return } // requiere confirmación/nota
     await aplicarAccion({ tarea: t, accion: 'mover', actor: usuario, nuevoEstado: estado })
     refrescar()
   }
