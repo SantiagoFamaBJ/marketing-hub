@@ -57,7 +57,7 @@ export default function CopysPage() {
   })
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('mkt_usuario')
+    const stored = localStorage.getItem('mkt_usuario')
     if (stored) { const u = JSON.parse(stored); setUsuario(u); fetchPlantillas(); fetchHistorial(); cargarPermisos(u.rol).then(setPermisos); supabase.from('mkt_campanas').select('id,nombre').neq('estado', 'archivada').then(r => setCampanas(r.data || [])); supabase.from('mkt_usuarios').select('id,nombre').then(r => setUsuariosL(r.data || [])) }
   }, [])
 

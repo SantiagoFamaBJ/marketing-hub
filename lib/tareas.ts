@@ -9,7 +9,7 @@ export type Tarea = {
   creado_por: string | null; responsable_id: string | null
   categoria: string | null; campana_id: string | null
   requiere_aprobacion: boolean
-  recurrencia: string | null; recurrencia_origen_id: string | null; siguiente_generada: boolean
+  recurrencia: string | null; recurrencia_fechas?: string[] | null; recurrencia_origen_id: string | null; siguiente_generada: boolean
   horas_dedicadas: number | null
   creado_en: string; actualizado_en: string | null
   enviada_revision_en: string | null; aprobada_en: string | null; finalizada_en: string | null
@@ -172,6 +172,7 @@ export const NOTIF_TIPOS: Record<string, string> = {
   tarea_vence_hoy: 'Tarea que vence hoy',
   tarea_vencida: 'Tarea vencida',
   email_resultados: 'Cargar resultados de un email',
+  resumen_email: 'Resumen de tareas por mail (lunes, miércoles y viernes)',
 }
 
 /** Crea una notificación respetando las preferencias de cada persona. No se notifica a uno mismo. */
@@ -319,8 +320,17 @@ export function proximaFecha(deadline: string, recurrencia: string, anclaISO?: s
 }
 
 /** Al cerrar una tarea recurrente, crea la siguiente (una sola vez). */
+/** Próxima fecha de una serie de «fechas exactas»: la primera posterior a la actual y que no esté en el pasado. */
+export function proximaFechaExacta(fechas: string[] | null | undefined, actual: string) {
+  const hoy = hoyISO()
+  return [...(fechas || [])].sort().find(f => f > actual && f >= hoy) || null
+}
+
 export async function generarSiguienteRecurrente(tarea: Tarea, actor: Usuario) {
   if (!tarea.recurrencia || tarea.siguiente_generada || !tarea.deadline) return // sin fecha no hay próxima fecha
+  const exacta = tarea.recurrencia === 'fechas'
+  const proxima = exacta ? proximaFechaExacta(tarea.recurrencia_fechas, tarea.deadline) : null
+  if (exacta && !proxima) return // se terminaron las fechas de la serie
   const { data: marca } = await supabase.from('mkt_tareas').update({ siguiente_generada: true }).eq('id', tarea.id).eq('siguiente_generada', false).select('id')
   if (!marca || marca.length === 0) return // otra persona ya la generó
   let ancla = tarea.deadline
@@ -331,9 +341,9 @@ export async function generarSiguienteRecurrente(tarea: Tarea, actor: Usuario) {
   const { data: nueva } = await supabase.from('mkt_tareas').insert({
     titulo: tarea.titulo, descripcion: tarea.descripcion, prioridad: tarea.prioridad, categoria: tarea.categoria,
     campana_id: tarea.campana_id, creado_por: tarea.creado_por, responsable_id: tarea.responsable_id,
-    requiere_aprobacion: tarea.requiere_aprobacion, recurrencia: tarea.recurrencia,
+    requiere_aprobacion: tarea.requiere_aprobacion, recurrencia: tarea.recurrencia, recurrencia_fechas: exacta ? tarea.recurrencia_fechas : null,
     recurrencia_origen_id: tarea.recurrencia_origen_id || tarea.id, estado: 'pendiente',
-    deadline: proximaFecha(tarea.deadline, tarea.recurrencia, ancla),
+    deadline: exacta ? proxima : proximaFecha(tarea.deadline, tarea.recurrencia, ancla),
   }).select().single()
   if (!nueva) { await supabase.from('mkt_tareas').update({ siguiente_generada: false }).eq('id', tarea.id); return } // no se pudo crear: queda pendiente de generar
   const ids = tarea.asignados.map(a => a.id)

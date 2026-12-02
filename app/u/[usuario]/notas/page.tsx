@@ -13,7 +13,7 @@ export default function NotasPage() {
   const timerRef = useRef<NodeJS.Timeout | null>(null)
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('mkt_usuario')
+    const stored = localStorage.getItem('mkt_usuario')
     if (stored) {
       const u = JSON.parse(stored)
       setUsuario(u)

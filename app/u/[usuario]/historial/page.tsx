@@ -30,7 +30,7 @@ export default function HistorialPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('mkt_usuario')
+    const stored = localStorage.getItem('mkt_usuario')
     if (stored) { setUsuario(JSON.parse(stored)); fetchUsuarios(); fetchHistorial() }
   }, [])
 

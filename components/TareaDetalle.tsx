@@ -168,7 +168,7 @@ export default function TareaDetalle({ tarea, usuario, usuarios, permisos, campa
                 {tarea.prioridad && <span style={{ fontSize: '0.7rem', fontWeight: 700, backgroundColor: pri.bg, color: pri.color, padding: '2px 10px', borderRadius: 99 }}>{pri.label}</span>}
                 <span style={{ fontSize: '0.7rem', fontWeight: 700, backgroundColor: est.bg, color: est.color, padding: '2px 10px', borderRadius: 99 }}>{est.label}</span>
                 {tarea.categoria && <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: 99 }}>{tarea.categoria}</span>}
-                {tarea.recurrencia && <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#0ea5e9', border: '1px solid #0ea5e955', padding: '2px 8px', borderRadius: 99 }}>🔁 {tarea.recurrencia}</span>}
+                {tarea.recurrencia && <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#0ea5e9', border: '1px solid #0ea5e955', padding: '2px 8px', borderRadius: 99 }}>🔁 {tarea.recurrencia === 'fechas' ? 'fechas exactas' : tarea.recurrencia}</span>}
                 {tarea.requiere_aprobacion && <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#8b5cf6', border: '1px solid #8b5cf655', padding: '2px 8px', borderRadius: 99 }}>🔒 Con aprobación</span>}
                 {tarea.etiquetas.map(e => <span key={e.id} style={{ fontSize: '0.65rem', fontWeight: 600, backgroundColor: e.color + '22', color: e.color, padding: '2px 8px', borderRadius: 4 }}>{e.nombre}</span>)}
               </div>

@@ -15,7 +15,7 @@ export default function HomePage() {
   const [revisando, setRevisando] = useState(true)
   const router = useRouter()
 
-  // Si ya hay sesión en esta pestaña, entrar directo
+  // Si ya hay sesión guardada en este navegador, entrar directo
   useEffect(() => {
     (async () => {
       const { data } = await supabase.auth.getSession()
@@ -31,8 +31,8 @@ export default function HomePage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return null
     const { data } = await supabase.from('mkt_usuarios').select('*').eq('auth_user_id', user.id).eq('activo', true).maybeSingle()
-    if (!data) { await supabase.auth.signOut(); sessionStorage.removeItem('mkt_usuario'); return null }
-    sessionStorage.setItem('mkt_usuario', JSON.stringify(data))
+    if (!data) { await supabase.auth.signOut(); localStorage.removeItem('mkt_usuario'); return null }
+    localStorage.setItem('mkt_usuario', JSON.stringify(data))
     return data
   }
 

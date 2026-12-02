@@ -34,7 +34,7 @@ export default function ManualesPage() {
   const [archivo, setArchivo] = useState<File | null>(null)
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('mkt_usuario')
+    const stored = localStorage.getItem('mkt_usuario')
     if (stored) { setUsuario(JSON.parse(stored)); fetchManuales() }
   }, [])
 

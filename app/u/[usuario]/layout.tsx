@@ -51,7 +51,7 @@ export default function UsuarioLayout({ children }: { children: React.ReactNode 
 
   const [pwOpen, setPwOpen] = useState(false)
   const [pw1, setPw1] = useState(''); const [pw2, setPw2] = useState(''); const [pwMsg, setPwMsg] = useState('')
-  async function cerrarSesion() { await supabase.auth.signOut(); sessionStorage.removeItem('mkt_usuario'); router.push('/') }
+  async function cerrarSesion() { await supabase.auth.signOut(); localStorage.removeItem('mkt_usuario'); router.push('/') }
   async function cambiarPass() {
     if (!claveValida(pw1)) return setPwMsg('Poné un PIN de 4 dígitos o una contraseña de 8+ caracteres.')
     if (pw1 !== pw2) return setPwMsg('Las contraseñas no coinciden.')
@@ -61,7 +61,7 @@ export default function UsuarioLayout({ children }: { children: React.ReactNode 
   }
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('mkt_usuario')
+    const stored = localStorage.getItem('mkt_usuario')
     if (!stored) { router.push('/'); return }
     const u = JSON.parse(stored)
     setUsuario(u)
@@ -69,8 +69,8 @@ export default function UsuarioLayout({ children }: { children: React.ReactNode 
     ;(async () => {
       const { data: { user } } = await supabase.auth.getUser()
       const { data: p } = user ? await supabase.from('mkt_usuarios').select('*').eq('auth_user_id', user.id).eq('activo', true).maybeSingle() : { data: null }
-      if (!p) { await supabase.auth.signOut(); sessionStorage.removeItem('mkt_usuario'); router.push('/'); return }
-      sessionStorage.setItem('mkt_usuario', JSON.stringify(p)); setUsuario(p)
+      if (!p) { await supabase.auth.signOut(); localStorage.removeItem('mkt_usuario'); router.push('/'); return }
+      localStorage.setItem('mkt_usuario', JSON.stringify(p)); setUsuario(p)
       if (params?.usuario && params.usuario !== p.slug) router.replace(pathname.replace(`/u/${params.usuario}`, `/u/${p.slug}`))
     })()
     fetchNotificaciones(u.id)
@@ -229,7 +229,7 @@ export default function UsuarioLayout({ children }: { children: React.ReactNode 
               <p style={{ fontSize: '0.8rem', fontWeight: 600, color: c.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{usuario.nombre}</p>
             </div>
             <button onClick={() => { setPwMsg(''); setPwOpen(true) }} title="Cambiar contraseña" aria-label="Cambiar contraseña" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '4px', color: c.textMuted }}>🔑</button>
-            <button onClick={cerrarSesion} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '4px', borderRadius: '6px', color: c.textMuted }}>↩</button>
+            <button onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '4px', borderRadius: '6px', color: c.textMuted }}>↩</button>
           </div>
         </div>
       </aside>
@@ -254,7 +254,7 @@ export default function UsuarioLayout({ children }: { children: React.ReactNode 
           </div>
           <button onClick={() => setDarkMode(!darkMode)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.1rem', color: c.textMuted }}>{darkMode ? '☀️' : '🌙'}</button>
           <button onClick={() => { setPwMsg(''); setPwOpen(true) }} title="Cambiar contraseña" aria-label="Cambiar contraseña" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '4px', color: c.textMuted }}>🔑</button>
-            <button onClick={cerrarSesion} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', color: c.textMuted }}>↩</button>
+            <button onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', color: c.textMuted }}>↩</button>
         </div>
       </aside>
 

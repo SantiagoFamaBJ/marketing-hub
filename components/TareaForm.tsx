@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { supabase } from '@/lib/supabase'
-import { Tarea, Usuario, Etiqueta, Permisos, PRIORIDADES, CATEGORIAS, log, notificar } from '@/lib/tareas'
+import { Tarea, Usuario, Etiqueta, Permisos, PRIORIDADES, CATEGORIAS, log, notificar, fechaCorta } from '@/lib/tareas'
 
 const RichEditor = dynamic(() => import('@/components/RichEditor'), { ssr: false })
 
@@ -32,7 +32,10 @@ export default function TareaForm({ tarea, usuario, usuarios, etiquetas, campana
     etiquetas: (tarea?.etiquetas || []).map(e => e.id),
     requiere_aprobacion: tarea?.requiere_aprobacion || false,
     recurrencia: tarea?.recurrencia || '',
+    fechas: [...(tarea?.recurrencia_fechas || [])].sort() as string[],
   })
+  const [nuevaFecha, setNuevaFecha] = useState('')
+  const [error, setError] = useState('')
   const [subs, setSubs] = useState<string[]>([])
   const [guardando, setGuardando] = useState(false)
   const set = (k: string, v: any) => setF(p => ({ ...p, [k]: v }))
@@ -40,31 +43,43 @@ export default function TareaForm({ tarea, usuario, usuarios, etiquetas, campana
 
   // Quien no puede asignar a otros, solo se asigna a sí mismo
   const candidatos = puedeAsignar ? usuarios : usuarios.filter(u => u.id === usuario.id)
+  // Cualquiera que sea parte de la tarea puede sumar colaboradores; quitarlos solo el responsable o coordinación
+  const puedeQuitar = puedeAsignar || !tarea || tarea.responsable_id === usuario.id
+  const colabsOriginales = (tarea?.asignados || []).filter(a => a.id !== tarea?.responsable_id).map(a => a.id)
+  const agregarFecha = () => { if (nuevaFecha && !f.fechas.includes(nuevaFecha)) setF(p => ({ ...p, fechas: [...p.fechas, nuevaFecha].sort() })); setNuevaFecha('') }
 
   async function guardar() {
     if (!f.titulo.trim() || guardando) return
-    setGuardando(true)
+    const fechasSerie = f.fechas.filter(d => d !== f.deadline)
+    if (f.deadline && f.recurrencia === 'fechas' && fechasSerie.length === 0) { setError('Agregá al menos una fecha para repetir (además de la fecha de entrega).'); return }
+    setError(''); setGuardando(true)
     // Sin permiso de asignar: al editar se conserva el equipo de la tarea; al crear, es solo para uno mismo
     const resp = puedeAsignar ? f.responsable_id : (tarea?.responsable_id || usuario.id)
-    const colabs = puedeAsignar ? f.colaboradores.filter(id => id !== resp) : (tarea ? tarea.asignados.filter(a => a.id !== resp).map(a => a.id) : [])
+    // Sin permiso para quitar, se conservan los colaboradores que ya tenía la tarea y se suman los nuevos
+    const colabs = [...new Set([...(puedeQuitar ? [] : colabsOriginales), ...f.colaboradores])].filter(id => id !== resp)
     const todos = [resp, ...colabs]
     const payload = {
       titulo: f.titulo.trim(), descripcion: f.descripcion && f.descripcion !== '<p></p>' ? f.descripcion : null,
       prioridad: f.prioridad || null, deadline: f.deadline || null, categoria: f.categoria || null,
       campana_id: f.campana_id || null, responsable_id: resp, requiere_aprobacion: f.requiere_aprobacion, recurrencia: f.deadline ? (f.recurrencia || null) : null,
+      recurrencia_fechas: f.deadline && f.recurrencia === 'fechas' ? fechasSerie : null,
       actualizado_en: new Date().toISOString(),
     }
     let id = tarea?.id
     if (tarea) {
       await supabase.from('mkt_tareas').update(payload).eq('id', tarea.id)
-      await supabase.from('mkt_tarea_asignados').delete().eq('tarea_id', tarea.id)
+      // Solo se tocan las diferencias: borrar todo y reinsertar dejaba a un colaborador sin permiso para volver a insertar
+      const quitar = tarea.asignados.map(a => a.id).filter(u => !todos.includes(u))
+      if (quitar.length) await supabase.from('mkt_tarea_asignados').delete().eq('tarea_id', tarea.id).in('usuario_id', quitar)
       await supabase.from('mkt_tarea_etiquetas').delete().eq('tarea_id', tarea.id)
     } else {
       const { data } = await supabase.from('mkt_tareas').insert({ ...payload, creado_por: usuario.id, estado: 'pendiente' }).select().single()
       if (!data) { setGuardando(false); return }
       id = data.id
     }
-    await supabase.from('mkt_tarea_asignados').insert(todos.map(uid => ({ tarea_id: id, usuario_id: uid })))
+    const yaEstaban = tarea ? tarea.asignados.map(a => a.id) : []
+    const agregar = todos.filter(u => !yaEstaban.includes(u))
+    if (agregar.length) await supabase.from('mkt_tarea_asignados').insert(agregar.map(uid => ({ tarea_id: id, usuario_id: uid })))
     if (f.etiquetas.length) await supabase.from('mkt_tarea_etiquetas').insert(f.etiquetas.map(e => ({ tarea_id: id, etiqueta_id: e })))
     if (!tarea && subs.length) await supabase.from('mkt_subtareas').insert(subs.map((texto, i) => ({ tarea_id: id, texto, orden: i })))
 
@@ -115,6 +130,7 @@ export default function TareaForm({ tarea, usuario, usuarios, etiquetas, campana
               <option value="">No se repite</option>
               <option value="semanal">🔁 Cada semana</option>
               <option value="mensual">🔁 Cada mes</option>
+              <option value="fechas">📆 En fechas exactas…</option>
             </select>
           </Campo>
           {campanas.length > 0 && (
@@ -127,6 +143,19 @@ export default function TareaForm({ tarea, usuario, usuarios, etiquetas, campana
           )}
         </div>
 
+        {f.deadline && f.recurrencia === 'fechas' && (
+          <Campo label="Repetir en estas fechas (además de la fecha de entrega)">
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input type="date" value={nuevaFecha} onChange={e => setNuevaFecha(e.target.value)} aria-label="Fecha para repetir" style={{ ...inp, flex: 1 }} />
+              <button type="button" onClick={agregarFecha} disabled={!nuevaFecha} style={{ padding: '0 14px', border: '1.5px solid var(--border)', borderRadius: 8, background: 'var(--bg-card)', color: 'var(--text)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, opacity: nuevaFecha ? 1 : 0.5 }}>Agregar</button>
+            </div>
+            <div className="chip-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {f.fechas.length === 0 && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Cada vez que se finalice la tarea se crea la siguiente en la próxima fecha de esta lista.</span>}
+              {f.fechas.map(d => <button key={d} type="button" onClick={() => setF(p => ({ ...p, fechas: p.fechas.filter(x => x !== d) }))} aria-label={`Quitar ${d}`} style={chip(true)}>{fechaCorta(d)} ✕</button>)}
+            </div>
+          </Campo>
+        )}
+
         {puedeAsignar ? (
           <Campo label="Responsable principal">
             <div className="chip-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -138,13 +167,14 @@ export default function TareaForm({ tarea, usuario, usuarios, etiquetas, campana
             <p style={{ fontSize: '0.85rem', color: 'var(--text)' }}>{tarea && tarea.responsable_id !== usuario.id ? (tarea.responsable?.nombre || 'Sin responsable') : `${usuario.nombre} (vos)`} <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>· las tareas las asigna Santiago</span></p>
           </Campo>
         )}
-        {puedeAsignar && (
-          <Campo label="Colaboradores (opcional)">
-            <div className="chip-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {usuarios.filter(u => u.id !== f.responsable_id).map(u => <button key={u.id} type="button" onClick={() => toggle('colaboradores', u.id)} style={chip(f.colaboradores.includes(u.id))}>{u.avatar_emoji} {u.nombre}</button>)}
-            </div>
-          </Campo>
-        )}
+        <Campo label="Colaboradores (opcional)">
+          <div className="chip-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {usuarios.filter(u => u.id !== f.responsable_id).map(u => {
+              const fijo = !puedeQuitar && colabsOriginales.includes(u.id)
+              return <button key={u.id} type="button" disabled={fijo} title={fijo ? 'Solo el responsable puede quitar a quien ya colabora' : ''} onClick={() => toggle('colaboradores', u.id)} style={{ ...chip(f.colaboradores.includes(u.id)), opacity: fijo ? 0.7 : 1, cursor: fijo ? 'default' : 'pointer' }}>{u.avatar_emoji} {u.nombre}</button>
+            })}
+          </div>
+        </Campo>
 
         <Campo label="Descripción"><RichEditor value={f.descripcion} onChange={v => set('descripcion', v)} placeholder="Detalles, contexto, links..." minHeight={90} /></Campo>
 
@@ -180,6 +210,7 @@ export default function TareaForm({ tarea, usuario, usuarios, etiquetas, campana
           </span>
         </label>
 
+        {error && <p role="alert" style={{ color: '#ef4444', fontSize: '0.8rem', margin: '0 0 8px' }}>{error}</p>}
         <div className="modal-actions" style={{ display: 'flex', gap: 10 }}>
           <button onClick={onClose} style={{ flex: 1, padding: '0.65rem', border: '1.5px solid var(--border)', borderRadius: 8, backgroundColor: 'var(--bg-card)', cursor: 'pointer', fontSize: '0.875rem', color: 'var(--text)' }}>Cancelar</button>
           <button onClick={guardar} disabled={!f.titulo.trim() || guardando} style={{ flex: 2, padding: '0.65rem', border: 'none', borderRadius: 8, backgroundColor: '#f15922', color: '#fff', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 600, opacity: !f.titulo.trim() || guardando ? 0.6 : 1 }}>
